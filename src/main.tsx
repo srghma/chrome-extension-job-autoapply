@@ -1,10 +1,25 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
+// src/main.tsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import cssText from "./index.css?inline"; // Import CSS as a string
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+const root = document.createElement("div");
+root.id = "djinni-helper-root";
+document.body.appendChild(root);
+
+const shadow = root.attachShadow({ mode: "open" });
+const shadowRoot = document.createElement("div");
+shadowRoot.id = "shadow-wrapper";
+shadow.appendChild(shadowRoot);
+
+// Inject the inline styles
+const styleSheet = new CSSStyleSheet();
+styleSheet.replaceSync(cssText);
+shadow.adoptedStyleSheets = [styleSheet];
+
+ReactDOM.createRoot(shadowRoot).render(
+  <React.StrictMode>
     <App />
-  </StrictMode>,
-)
+  </React.StrictMode>,
+);

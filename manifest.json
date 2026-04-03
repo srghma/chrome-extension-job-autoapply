@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Djinni Quick Apply Pro",
+  "version": "1.0.0",
+  "permissions": ["storage"],
+  "action": {},
+  "content_scripts": [
+    {
+      "js": ["src/main.tsx"],
+      "matches": ["https://djinni.co/*"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*", "*.css"],
+      "matches": ["https://djinni.co/*"]
+    }
+  ]
+}

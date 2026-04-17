@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# find src/utils -type f ! -name "*.test.ts" | sed 's|src/utils/||; s|\.ts$||' | sort
+
 FILES=(
 # "array_match"
 "array"
@@ -73,10 +75,9 @@ FILES=(
 "non-khmer-word"
 # "non-khmer-word-zod"
 # "normalizeKhmerDiactricsInsensitive"
-"number"
-# "number/countDigitsBeforeAndAfterDot"
-# "number/nOfDigitsAfterDot"
-# "number/nOfDigitsBeforeDot"
+"number/countDigitsBeforeAndAfterDot"
+"number/nOfDigitsAfterDot"
+"number/nOfDigitsBeforeDot"
 # "open-google-translate-cached"
 # "open-google-translate-cache"
 # "page"
@@ -138,10 +139,12 @@ DST_BASE="src/utils"
 
 for FILE in "${FILES[@]}"; do
   # Ensure the destination directory exists
+  SRC_PATH="$SRC_BASE/$FILE.ts"
   DST_PATH="$DST_BASE/$FILE.ts"
   DST_DIR=$(dirname "$DST_PATH")
   mkdir -p "$DST_DIR"
 
   # Create the symlink
-  ln -sf "$SRC_BASE/$FILE.ts" "$DST_PATH"
+  # ln -sf "$SRC_PATH" "$DST_PATH"
+  rm -f "$DST_PATH" && cp -f "$SRC_PATH" "$DST_PATH"
 done

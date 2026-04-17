@@ -1,1 +1,0 @@
-/home/srghma/projects/khmer/gemini-ocr-automate-images-upload-chrome-extension/src/utils/number.ts

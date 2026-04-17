@@ -1,1 +1,4 @@
-/home/srghma/projects/khmer/gemini-ocr-automate-images-upload-chrome-extension/src/utils/non-empty-string-trimmed-valibot.ts
+import * as v from 'valibot'
+import { String_toNonEmptyStringTrimmed_unsafe } from './non-empty-string-trimmed'
+
+export const NonEmptyStringTrimmedSchema = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.transform(String_toNonEmptyStringTrimmed_unsafe))

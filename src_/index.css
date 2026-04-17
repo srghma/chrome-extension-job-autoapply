@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Ensure checkboxes appear on the site */
+.helper-cb {
+  accent-color: #2563eb;
+}

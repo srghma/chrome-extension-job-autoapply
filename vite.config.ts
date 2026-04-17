@@ -1,23 +1,30 @@
-import { defineConfig, type BuildOptions } from "vite";
-import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import babel from "@rolldown/plugin-babel";
-import { crx } from "@crxjs/vite-plugin";
-import manifest from "./manifest.json";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import path from "path";
+import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 
-const isDev = process.env.__DEV__ === "true";
-
-export const baseBuildOptions: BuildOptions = {
-  sourcemap: isDev,
-  emptyOutDir: !isDev,
-};
-
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    tailwindcss(),
-    react(),
-    crx({ manifest }),
-    babel({ presets: [reactCompilerPreset()] }),
-  ],
+  plugins: [svelte(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      input: {
+        popup: path.resolve(__dirname, "index.html"),
+        indeed: path.resolve(__dirname, "src/content/indeed.ts"),
+        djinni: path.resolve(__dirname, "src/content/djinni.ts"),
+      },
+      output: {
+        entryFileNames: (chunkInfo) => {
+          if (chunkInfo.name === "indeed" || chunkInfo.name === "djinni") {
+            return "[name].js";
+          }
+          return "assets/[name]-[hash].js";
+        },
+      },
+    },
+  },
 });

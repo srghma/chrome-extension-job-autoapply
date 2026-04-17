@@ -3,12 +3,17 @@ import { loadAnswers } from '../common/answers';
 import { fillField } from '../common/filler';
 import { type DjinniState, DjinniStateSchema } from '../common/types';
 import { assertNever } from '../utils/asserts';
-import { 
-  toConstructor_orThrow
+import {
+  toConstructor_orThrow,
+  toConstructor_orThrow_curried,
+  waitForElement,
+  querySelectorOrThrow,
+  querySelectorAllOrThrow,
+  unlessUndefined_use,
 } from '../utils/dom';
-import { 
+import {
   type NonEmptyStringTrimmed,
-  nonEmptyString_afterTrim 
+  nonEmptyString_afterTrim
 } from '../utils/non-empty-string-trimmed';
 
 (async function () {
@@ -42,16 +47,6 @@ import {
   };
 
   const DjinniAutomation = {
-    waitForElement: async (selector: string, timeout = 5000) => {
-      const start = Date.now();
-      while (Date.now() - start < timeout) {
-        const el = document.querySelector(selector);
-        if (el && toConstructor_orThrow(HTMLElement, el).offsetParent !== null) return el;
-        await new Promise(r => setTimeout(r, 200));
-      }
-      return null;
-    },
-
     runMacro: async (salary: number) => {
       console.log('[SmartApply] Djinni Macro initiated');
 
@@ -60,43 +55,45 @@ import {
         return DjinniAutomation.finishJob(nonEmptyString_afterTrim('Already applied'));
       }
 
-      const applyBtn = await DjinniAutomation.waitForElement('.js-inbox-toggle-reply-form');
-      if (!applyBtn) return;
-      toConstructor_orThrow(HTMLElement, applyBtn).click();
+      unlessUndefined_use(await waitForElement('.js-inbox-toggle-reply-form'), toConstructor_orThrow_curried(HTMLElement))?.click()
 
-      const textarea = await DjinniAutomation.waitForElement('#message');
-      if (!textarea) return;
-      const textAreaEl = toConstructor_orThrow(HTMLTextAreaElement, textarea);
+      const textarea = unlessUndefined_use(await waitForElement('#message'), toConstructor_orThrow_curried(HTMLTextAreaElement));
 
       // Handle template if empty
-      if (!textAreaEl.value.trim()) {
-        const template = document.querySelector('.js-template-put');
-        if (template) toConstructor_orThrow(HTMLElement, template).click();
+      if (textarea && !textarea.value.trim()) {
+        unlessUndefined_use(
+          document.querySelector('.js-template-put'),
+          toConstructor_orThrow_curried(HTMLElement)
+        )?.click();
       }
 
       // Handle salary
-      const salaryBtn = document.querySelector('.js-salary-toggle-btn');
-      if (salaryBtn) toConstructor_orThrow(HTMLElement, salaryBtn).click();
+      unlessUndefined_use(
+        document.querySelector('.js-salary-toggle-btn'),
+        toConstructor_orThrow_curried(HTMLElement)
+      )?.click();
 
-      const salaryInput = document.querySelector('.js-salary-input');
-      if (salaryInput) {
-        const inputEl = toConstructor_orThrow(HTMLInputElement, salaryInput);
-        inputEl.value = salary.toString();
-        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+      unlessUndefined_use(
+        document.querySelector('.js-salary-input'),
+        (el: Element) => {
+          const input = toConstructor_orThrow(HTMLInputElement, el);
+          input.value = salary.toString();
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return input;
+        }
+      );
 
       // Auto-fill other fields using common engine
-      const formGroups = document.querySelectorAll('.form-group');
-      for (const group of Array.from(formGroups)) {
-        const groupEl = toConstructor_orThrow(HTMLElement, group);
-        const labelText = groupEl.innerText || "";
-        await fillField(groupEl, labelText, answers);
+      const formGroups = querySelectorAllOrThrow('.form-group', HTMLElement);
+      for (const group of formGroups) {
+        const labelText = group.innerText || "";
+        await fillField(group, labelText, answers);
       }
 
       await new Promise(r => setTimeout(r, 1000));
 
-      const submitBtn = document.getElementById('job_apply');
-      if (submitBtn) toConstructor_orThrow(HTMLElement, submitBtn).click();
+      const submitBtn = querySelectorOrThrow('#job_apply', HTMLButtonElement);
+      submitBtn.click();
     },
 
     finishJob: async (reason: NonEmptyStringTrimmed) => {
@@ -113,12 +110,11 @@ import {
     },
 
     injectCheckboxes: async () => {
-      const items = document.querySelectorAll('.job-item:not(.helper-ready)');
+      const items = querySelectorAllOrThrow('.job-item:not(.helper-ready)', HTMLElement);
       const state = await getState();
 
       items.forEach(item => {
-        const itemEl = toConstructor_orThrow(HTMLElement, item);
-        itemEl.classList.add('helper-ready');
+        item.classList.add('helper-ready');
         const linkEl = item.querySelector('.job_item__header-link');
         if (!linkEl) return;
         const anchor = toConstructor_orThrow(HTMLAnchorElement, linkEl);
@@ -133,11 +129,13 @@ import {
 
         cb.onchange = async (e) => {
           const s = await getState();
-          if (toConstructor_orThrow(HTMLInputElement, e.target).checked) {
-            s.queue.push({ 
-              id: nonEmptyString_afterTrim(jobId), 
-              url: nonEmptyString_afterTrim(anchor.href), 
-              title: nonEmptyString_afterTrim(item.querySelector('h2')?.innerText || 'Job') 
+          const targetEl = e.target;
+          const input = toConstructor_orThrow(HTMLInputElement, targetEl);
+          if (input.checked) {
+            s.queue.push({
+              id: nonEmptyString_afterTrim(jobId),
+              url: nonEmptyString_afterTrim(anchor.href),
+              title: nonEmptyString_afterTrim(item.querySelector('h2')?.innerText || 'Job')
             });
           } else {
             s.queue = s.queue.filter((q) => q.id !== jobId);

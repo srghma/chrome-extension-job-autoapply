@@ -3,24 +3,27 @@
   "name": "SmartApply Pro",
   "version": "1.0.0",
   "description": "Smart autopilot for Indeed and Djinni job applications",
-  "permissions": ["storage", "unlimitedStorage"],
+  "permissions": [
+    "storage",
+    // "unlimitedStorage"
+  ],
   "host_permissions": [
     "https://smartapply.indeed.com/*",
     "https://djinni.co/*",
     "https://gist.githubusercontent.com/*"
   ],
-  "action": {
-    "default_popup": "index.html"
-  },
+  // "action": {
+  //   "default_popup": "index.html"
+  // },
   "content_scripts": [
     {
       "matches": ["https://smartapply.indeed.com/*"],
-      "js": ["src/content/indeed.ts"],
+      "js": ["indeed.js"],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://djinni.co/*"],
-      "js": ["src/content/djinni.ts"],
+      "js": ["djinni.js"],
       "run_at": "document_idle"
     }
   ]

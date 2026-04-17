@@ -13,7 +13,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        popup: path.resolve(__dirname, "index.html"),
+        // popup: path.resolve(__dirname, "index.html"),
         indeed: path.resolve(__dirname, "src/content/indeed.ts"),
         djinni: path.resolve(__dirname, "src/content/djinni.ts"),
       },

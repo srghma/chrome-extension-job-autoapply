@@ -5,9 +5,9 @@ import { type Option, Option_none, Option_some, Option_isNone } from '../utils/t
  * Storage helpers split into get and set as requested.
  */
 
-export type StorageGetSafeParseResult<T> = 
-  | { t: 'empty' } 
-  | { t: 'parse_error', issue: v.BaseIssue<unknown>[] } 
+export type StorageGetSafeParseResult<T> =
+  | { t: 'empty' }
+  | { t: 'parse_error', issue: v.BaseIssue<unknown>[] }
   | { t: 'success', v: T };
 
 export async function storageGet(key: string): Promise<Option<unknown>> {

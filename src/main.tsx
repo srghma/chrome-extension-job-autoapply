@@ -1,8 +1,11 @@
-// src/main.tsx
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import cssText from "./index.css?inline"; // Import CSS as a string
+import cssText from "./index.css?inline";
+import { initAutomationListener } from "./automation";
+
+// Initialize the DOM automation listener for background commands
+initAutomationListener();
 
 const root = document.createElement("div");
 root.id = "djinni-helper-root";
@@ -13,7 +16,6 @@ const shadowRoot = document.createElement("div");
 shadowRoot.id = "shadow-wrapper";
 shadow.appendChild(shadowRoot);
 
-// Inject the inline styles
 const styleSheet = new CSSStyleSheet();
 styleSheet.replaceSync(cssText);
 shadow.adoptedStyleSheets = [styleSheet];

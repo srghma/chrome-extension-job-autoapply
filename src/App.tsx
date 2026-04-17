@@ -1,69 +1,52 @@
 import { useState, useEffect, useRef } from "react";
 import Draggable from "react-draggable";
 import { Trash2, Play, Pause, Square } from "lucide-react";
-import { isHTMLInputElement, isHTMLTextAreaElement } from "./utils/dom";
-
-interface QueueItem {
-  id: string;
-  url: string;
-  title: string;
-  active: boolean;
-}
-
-interface StorageData {
-  dj_queue?: QueueItem[];
-  dj_salary?: number;
-  dj_pos?: { x: number; y: number };
-  dj_running?: boolean;
-}
+import { isHTMLInputElement } from "./utils/dom";
+import { type AppState } from "./types";
 
 const App = () => {
   const nodeRef = useRef<HTMLDivElement>(null);
-
-  // State
-  const [isLoaded, setIsLoaded] = useState(false); // <--- CRITICAL FIX
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [salary, setSalary] = useState(3000);
-  const [isRunning, setIsRunning] = useState(false);
+  const [state, setState] = useState<AppState>({
+    queue: [],
+    salary: 3000,
+    isRunning: false,
+    status: "Loading...",
+  });
   const [position, setPosition] = useState({ x: 20, y: -200 });
-  const [status, setStatus] = useState("Idle");
+  const [isLoaded, setIsLoaded] = useState(false);
 
-  // Keep a ref for the observer
-  const queueRef = useRef(queue);
+  // Poll state from Background Worker
   useEffect(() => {
-    queueRef.current = queue;
-  }, [queue]);
+    const fetchState = () => {
+      chrome.runtime.sendMessage({ type: "GET_STATE" }, (res: AppState) => {
+        if (res) setState(res);
+        setIsLoaded(true);
+      });
+    };
 
-  // 1. Initial Load from Storage
-  useEffect(() => {
-    chrome.storage.local.get(
-      ["dj_queue", "dj_salary", "dj_pos", "dj_running"],
-      (result) => {
-        const res = result as StorageData;
-        if (Array.isArray(res.dj_queue)) setQueue(res.dj_queue);
-        if (typeof res.dj_salary === "number") setSalary(res.dj_salary);
-        if (res.dj_pos && typeof res.dj_pos.x === "number")
-          setPosition(res.dj_pos);
-        if (typeof res.dj_running === "boolean") setIsRunning(res.dj_running);
-
-        setIsLoaded(true); // Mark storage as successfully loaded
-      },
-    );
+    fetchState();
+    // Poll frequently while running to update UI
+    const interval = setInterval(fetchState, 1000);
+    return () => clearInterval(interval);
   }, []);
 
-  // 2. Save State to Storage (Only AFTER initial load)
+  // Sync Position
   useEffect(() => {
-    if (!isLoaded) return; // <--- Prevents overwriting storage with empty queue on page reload
-
-    chrome.storage.local.set({
-      dj_queue: queue,
-      dj_salary: salary,
-      dj_pos: position,
-      dj_running: isRunning,
+    chrome.storage.local.get(["dj_pos"], (res) => {
+      const pos = res.dj_pos as { x: number; y: number } | undefined;
+      if (pos && typeof pos.x === "number" && typeof pos.y === "number") {
+        setPosition(pos);
+      }
     });
-  }, [queue, salary, position, isRunning, isLoaded]);
+  }, []);
 
-  // 3. Inject Checkboxes
+  const updateState = (updates: Partial<AppState>) => {
+    const newState = { ...state, ...updates };
+    setState(newState);
+    chrome.runtime.sendMessage({ type: "UPDATE_STATE", payload: newState });
+  };
+
+  // Inject Checkboxes on Job List
   useEffect(() => {
     const injectCheckboxes = () => {
       const items = document.querySelectorAll(".job-item:not(.helper-ready)");
@@ -84,20 +67,29 @@ const App = () => {
         cb.style.marginRight = "10px";
         cb.style.transform = "scale(1.5)";
 
-        cb.checked = queueRef.current.some((q) => q.id === jobId);
+        cb.checked = state.queue.some((q) => q.id === jobId);
 
         cb.onchange = (e) => {
           const target = e.target;
           if (isHTMLInputElement(target)) {
             const isChecked = target.checked;
-            setQueue((prev) => {
-              if (isChecked)
-                return [...prev, { id: jobId, url, title, active: true }];
-              return prev.filter((q) => q.id !== jobId);
-            });
+
+            // Get fresh state before mutating queue
+            chrome.runtime.sendMessage(
+              { type: "GET_STATE" },
+              (freshState: AppState) => {
+                const currentQ = freshState?.queue || [];
+                let newQ;
+                if (isChecked) {
+                  newQ = [...currentQ, { id: jobId, url, title, active: true }];
+                } else {
+                  newQ = currentQ.filter((q) => q.id !== jobId);
+                }
+                updateState({ queue: newQ });
+              },
+            );
           }
         };
-
         item.querySelector(".col-auto")?.prepend(cb);
       });
     };
@@ -106,150 +98,19 @@ const App = () => {
     observer.observe(document.body, { childList: true, subtree: true });
     injectCheckboxes();
     return () => observer.disconnect();
-  }, []);
+  }, [state.queue]); // Only re-run when queue updates
 
-  // 4. Automation Flow
-  useEffect(() => {
-    if (!isLoaded || !isRunning || queue.length === 0) return;
-
-    const currentUrl = window.location.href;
-    const currentJob = queue[0];
-    if (!currentJob) return;
-
-    // Navigation Check
-    if (!currentUrl.includes(currentJob.id)) {
-      if (currentJob.active) {
-        setStatus("Navigating to job...");
-        window.location.href = currentJob.url; // Triggers page reload
-      } else {
-        setQueue((prev) => prev.slice(1));
-      }
-      return;
-    }
-
-    // Execution Loop for HTMX
-    let isAutomating = false;
-
-    const checkState = async () => {
-      // STRICT CHECK 1: Ensure `#applied_ok` exists and is visible
-      const successAlert = document.getElementById("applied_ok");
-      const isSuccessVisible =
-        successAlert &&
-        window.getComputedStyle(successAlert).display !== "none";
-
-      // STRICT CHECK 2: Look for "Already applied" ONLY inside visible alert elements
-      const alerts = Array.from(document.querySelectorAll(".alert"));
-      const isAlreadyApplied = alerts.some((alert) => {
-        if (alert instanceof HTMLElement) {
-          return (
-            alert.innerText.includes("applied to this job already") &&
-            window.getComputedStyle(alert).display !== "none"
-          );
-        }
-        return false;
-      });
-
-      // If finished, remove from queue and wait for the next render to trigger navigation
-      if (isSuccessVisible || isAlreadyApplied) {
-        setStatus("Success / Applied! Moving to next...");
-        setQueue((prev) => prev.slice(1));
-        return;
-      }
-
-      if (isAutomating) return;
-
-      const applyBtn = document.querySelector(".js-inbox-toggle-reply-form");
-      if (applyBtn instanceof HTMLElement) {
-        isAutomating = true;
-        setStatus("Opening form...");
-
-        applyBtn.scrollIntoView({ behavior: "smooth", block: "center" });
-        await new Promise((r) => setTimeout(r, 800));
-        applyBtn.click();
-
-        await new Promise((r) => setTimeout(r, 1000));
-
-        // Handle Template
-        const textarea = document.getElementById("message");
-        if (isHTMLTextAreaElement(textarea) && !textarea.value.trim()) {
-          const template = document.querySelector(".js-template-put");
-          if (template instanceof HTMLElement) {
-            template.click();
-            let attempts = 0;
-            while (!textarea.value.trim() && attempts < 20) {
-              await new Promise((r) => setTimeout(r, 200));
-              attempts++;
-            }
-          }
-        }
-
-        // Handle Salary
-        const salaryBtn = document.querySelector(".js-salary-toggle-btn");
-        if (salaryBtn instanceof HTMLElement) salaryBtn.click();
-
-        const salaryInput = document.querySelector(".js-salary-input");
-        if (isHTMLInputElement(salaryInput)) {
-          const maxAttr = salaryInput.getAttribute("max");
-          let finalSalary = salary;
-          if (maxAttr) {
-            const maxVal = parseInt(maxAttr);
-            if (salary > maxVal) finalSalary = maxVal;
-          }
-          salaryInput.value = finalSalary.toString();
-          salaryInput.dispatchEvent(new Event("input", { bubbles: true }));
-          salaryInput.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-
-        // Handle Required Fields Check
-        const requiredFields = document.querySelectorAll(
-          "input[required], textarea[required]",
-        );
-        const isMissingFields = Array.from(requiredFields).some((el) => {
-          if (isHTMLInputElement(el) || isHTMLTextAreaElement(el)) {
-            if (el.type === "checkbox" || el.type === "radio")
-              return !(el as HTMLInputElement).checked;
-            return !el.value.trim();
-          }
-          return false;
-        });
-
-        if (isMissingFields) {
-          setStatus("Paused: Fill missing fields manually");
-          setIsRunning(false);
-          return;
-        }
-
-        // Submit
-        const submitBtn = document.getElementById("job_apply");
-        if (submitBtn instanceof HTMLElement) {
-          setStatus("Submitting...");
-          submitBtn.scrollIntoView({ behavior: "smooth", block: "center" });
-          await new Promise((r) => setTimeout(r, 500));
-          submitBtn.click();
-        }
-
-        // Allow interval to catch `#applied_ok` naturally
-        await new Promise((r) => setTimeout(r, 3000));
-        isAutomating = false;
-      } else {
-        setStatus("Searching for Apply button...");
-      }
-    };
-
-    const intervalId = setInterval(checkState, 1500);
-    checkState();
-
-    return () => clearInterval(intervalId);
-  }, [isRunning, queue, salary, isLoaded]);
-
-  // Don't render until state loads to prevent UI flicker
   if (!isLoaded) return null;
 
   return (
     <Draggable
       nodeRef={nodeRef}
       position={position}
-      onStop={(_, data) => setPosition({ x: data.x, y: data.y })}
+      onStop={(_, data) => {
+        const newPos = { x: data.x, y: data.y };
+        setPosition(newPos);
+        chrome.storage.local.set({ dj_pos: newPos });
+      }}
       handle=".drag-handle"
     >
       <div
@@ -267,21 +128,24 @@ const App = () => {
           <input
             type="number"
             className="w-full border rounded p-2"
-            value={salary}
-            onChange={(e) => setSalary(parseInt(e.target.value) || 0)}
+            value={state.salary}
+            onChange={(e) =>
+              updateState({ salary: parseInt(e.target.value) || 0 })
+            }
+            disabled={state.isRunning}
           />
         </div>
 
         <div className="mb-4 h-48 overflow-y-auto border rounded bg-gray-50 p-2">
           <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">
-            Queue ({queue.length})
+            Queue ({state.queue.length})
           </h4>
-          {queue.length === 0 && (
+          {state.queue.length === 0 && (
             <p className="text-[10px] text-gray-400">
               Select jobs on the list...
             </p>
           )}
-          {queue.map((item, idx) => (
+          {state.queue.map((item, idx) => (
             <div
               key={item.id}
               className={`flex items-center gap-2 mb-2 p-1 rounded border ${idx === 0 ? "bg-blue-100 border-blue-300" : "bg-white"}`}
@@ -289,13 +153,12 @@ const App = () => {
               <input
                 type="checkbox"
                 checked={item.active}
-                onChange={() =>
-                  setQueue((q) =>
-                    q.map((i) =>
-                      i.id === item.id ? { ...i, active: !i.active } : i,
-                    ),
-                  )
-                }
+                onChange={() => {
+                  const newQ = state.queue.map((i) =>
+                    i.id === item.id ? { ...i, active: !i.active } : i,
+                  );
+                  updateState({ queue: newQ });
+                }}
               />
               <a
                 href={item.url}
@@ -307,7 +170,9 @@ const App = () => {
               </a>
               <button
                 onClick={() =>
-                  setQueue((q) => q.filter((i) => i.id !== item.id))
+                  updateState({
+                    queue: state.queue.filter((i) => i.id !== item.id),
+                  })
                 }
                 className="text-red-500 p-1 hover:bg-red-50 rounded"
               >
@@ -318,35 +183,36 @@ const App = () => {
         </div>
 
         <div className="flex gap-2">
-          {!isRunning ? (
+          {!state.isRunning ? (
             <button
-              onClick={() => setIsRunning(true)}
-              disabled={queue.length === 0}
-              className="flex-1 bg-green-600 text-white py-2 rounded flex items-center justify-center gap-2 hover:bg-green-700 font-bold disabled:opacity-50 transition-colors"
+              onClick={() => updateState({ isRunning: true })}
+              disabled={state.queue.length === 0}
+              className="flex-1 bg-green-600 text-white py-2 rounded flex items-center justify-center gap-2 hover:bg-green-700 font-bold disabled:opacity-50"
             >
               <Play size={16} /> RUN
             </button>
           ) : (
             <button
-              onClick={() => setIsRunning(false)}
-              className="flex-1 bg-yellow-500 text-white py-2 rounded flex items-center justify-center gap-2 hover:bg-yellow-600 font-bold transition-colors"
+              onClick={() =>
+                updateState({ isRunning: false, status: "Paused" })
+              }
+              className="flex-1 bg-yellow-500 text-white py-2 rounded flex items-center justify-center gap-2 hover:bg-yellow-600 font-bold"
             >
               <Pause size={16} /> PAUSE
             </button>
           )}
           <button
-            onClick={() => {
-              setIsRunning(false);
-              setQueue([]);
-            }}
-            className="bg-gray-200 p-2 rounded hover:bg-gray-300 transition-colors"
+            onClick={() =>
+              updateState({ isRunning: false, queue: [], status: "Cleared" })
+            }
+            className="bg-gray-200 p-2 rounded hover:bg-gray-300"
             title="Clear Queue"
           >
             <Square size={16} />
           </button>
         </div>
         <div className="mt-2 text-[10px] text-center text-gray-500 font-medium">
-          Status: <span className="text-blue-600">{status}</span>
+          Status: <span className="text-blue-600">{state.status}</span>
         </div>
       </div>
     </Draggable>

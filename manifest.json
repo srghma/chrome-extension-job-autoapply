@@ -2,8 +2,11 @@
   "manifest_version": 3,
   "name": "Djinni Quick Apply Pro",
   "version": "1.0.0",
-  "permissions": ["storage"],
+  "permissions": ["storage", "tabs"],
   "action": {},
+  "background": {
+    "service_worker": "src/background.ts"
+  },
   "content_scripts": [
     {
       "js": ["src/main.tsx"],

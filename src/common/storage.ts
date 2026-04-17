@@ -5,7 +5,7 @@
 export async function storageGet<T>(key: string, defaultValue: T): Promise<T> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     const data = await chrome.storage.local.get(key);
-    return data[key] ?? defaultValue;
+    return (data[key] ?? defaultValue) as T;
   }
   const local = localStorage.getItem(key);
   return local ? JSON.parse(local) : defaultValue;

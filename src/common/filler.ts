@@ -39,6 +39,7 @@ export async function fillField(container: HTMLElement, label: string, answers: 
   } else if (type === 'select') {
     fillSelect(container, answer);
   } else {
+    if (input instanceof HTMLSelectElement) return false;
     fillText(input, answer);
   }
   return true;

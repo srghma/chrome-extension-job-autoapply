@@ -2,19 +2,26 @@ import { storageGet, storageSet } from '../common/storage';
 import { loadAnswers } from '../common/answers';
 import { fillField } from '../common/filler';
 
-(async function() {
+(async function () {
   const answers = await loadAnswers();
 
   const STATE_KEY = 'djinni_state';
-  
-  const getState = async () => await storageGet(STATE_KEY, {
+
+  interface DjinniState {
+    queue: Array<{ id: string; url: string; title: string }>;
+    salary: number;
+    isRunning: boolean;
+    status: string;
+  }
+
+  const getState = async (): Promise<DjinniState> => await storageGet(STATE_KEY, {
     queue: [],
     salary: 3000,
     isRunning: false,
     status: 'Idle'
   });
 
-  const updateState = async (updates: any) => {
+  const updateState = async (updates: Partial<DjinniState>) => {
     const current = await getState();
     const next = { ...current, ...updates };
     await storageSet(STATE_KEY, next);
@@ -34,7 +41,7 @@ import { fillField } from '../common/filler';
 
     runMacro: async (salary: number) => {
       console.log('[SmartApply] Djinni Macro initiated');
-      
+
       const bodyText = document.body.innerText;
       if (bodyText.includes("already applied") || bodyText.includes("conversation with this recruiter")) {
         return DjinniAutomation.finishJob('Already applied');
@@ -42,9 +49,9 @@ import { fillField } from '../common/filler';
 
       const applyBtn = await DjinniAutomation.waitForElement('.js-inbox-toggle-reply-form') as HTMLElement;
       if (!applyBtn) return;
-      
+
       applyBtn.click();
-      
+
       const textarea = await DjinniAutomation.waitForElement('#message') as HTMLTextAreaElement;
       if (!textarea) return;
 
@@ -72,7 +79,7 @@ import { fillField } from '../common/filler';
       }
 
       await new Promise(r => setTimeout(r, 1000));
-      
+
       const submitBtn = document.getElementById('job_apply') as HTMLButtonElement;
       if (submitBtn) submitBtn.click();
     },
@@ -82,8 +89,8 @@ import { fillField } from '../common/filler';
       state.queue.shift();
       state.status = reason;
       await updateState(state);
-      
-      if (state.queue.length > 0) {
+
+      if (state.queue.length > 0 && state.queue[0]) {
         window.location.href = state.queue[0].url;
       } else {
         await updateState({ isRunning: false, status: 'Completed' });
@@ -105,14 +112,14 @@ import { fillField } from '../common/filler';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.style.marginRight = '10px';
-        cb.checked = state.queue.some((q: any) => q.id === jobId);
-        
+        cb.checked = state.queue.some((q) => q.id === jobId);
+
         cb.onchange = async (e) => {
           const s = await getState();
           if ((e.target as HTMLInputElement).checked) {
             s.queue.push({ id: jobId, url: linkEl.href, title: item.querySelector('h2')?.innerText || 'Job' });
           } else {
-            s.queue = s.queue.filter((q: any) => q.id !== jobId);
+            s.queue = s.queue.filter((q) => q.id !== jobId);
           }
           await updateState({ queue: s.queue });
         };
@@ -129,7 +136,7 @@ import { fillField } from '../common/filler';
   }, 2000);
 
   const state = await getState();
-  if (state.isRunning && state.queue.length > 0) {
+  if (state.isRunning && state.queue.length > 0 && state.queue[0]) {
     if (window.location.href.includes(state.queue[0].id)) {
       DjinniAutomation.runMacro(state.salary);
     } else {

@@ -12,7 +12,7 @@ export function findAnswer(answers: FormAnswers, label: RawLabel | string): Answ
     const options = key.split('|').map(o => normalizeLabel(o));
     
     if (options.some(opt => normLabel.includes(opt) || opt.includes(normLabel))) {
-      return value as AnswerValue;
+      return value as unknown as AnswerValue;
     }
   }
   return null;

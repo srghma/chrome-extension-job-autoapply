@@ -8,11 +8,12 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "check": "svelte-check --typescript"
+    "check": "svelte-check --tsgo"
   },
   "dependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.0.0",
     "@tailwindcss/vite": "^4.2.2",
+    "@typescript/native-preview": "7.0.0-dev.20260417.1",
     "clsx": "latest",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",

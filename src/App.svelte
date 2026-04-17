@@ -76,9 +76,10 @@
         <span class="text-sm font-medium">Auto-Continue</span>
         <button 
           onclick={toggleIndeed}
+          aria-label={state.indeed_auto_continue ? "Disable Auto-Continue" : "Enable Auto-Continue"}
           class="relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none {state.indeed_auto_continue ? 'bg-primary' : 'bg-muted-foreground/30'}"
         >
-          <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform {state.indeed_auto_continue ? 'translate-x-6' : 'translate-x-1'}" />
+          <span class="inline-block h-3 w-3 transform rounded-full bg-white transition-transform {state.indeed_auto_continue ? 'translate-x-6' : 'translate-x-1'}"></span>
         </button>
       </div>
     </section>
@@ -93,7 +94,7 @@
       </div>
       
       <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-        {#each state.djinni.queue as job}
+        {#each state.djinni.queue as job (job.url)}
           <div class="flex items-center justify-between p-2.5 bg-muted/40 rounded border border-border">
             <span class="text-[11px] font-medium truncate max-w-[180px]">{job.title}</span>
             <a href={job.url} target="_blank" class="text-muted-foreground hover:text-primary transition-colors">

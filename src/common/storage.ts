@@ -11,7 +11,7 @@ export async function storageGet<T>(key: string, defaultValue: T): Promise<T> {
   return local ? JSON.parse(local) : defaultValue;
 }
 
-export async function storageSet(key: string, value: any): Promise<void> {
+export async function storageSet(key: string, value: unknown): Promise<void> {
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     await chrome.storage.local.set({ [key]: value });
   } else {

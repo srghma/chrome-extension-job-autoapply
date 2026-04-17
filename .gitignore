@@ -31,3 +31,4 @@ coverage/
 *.log
 .env*
 !.env.example
+.svelte-check/

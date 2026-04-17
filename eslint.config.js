@@ -8,7 +8,7 @@ import svelteParser from 'svelte-eslint-parser'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '.src']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -33,4 +33,3 @@ export default defineConfig([
     },
   },
 ])
-

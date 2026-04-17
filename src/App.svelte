@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { storageGet, storageSet } from './common/storage';
+  import { storageGetParse, storageSet } from './common/storage';
   import { loadAnswers } from './common/answers';
+  import { FormAnswersSchema, DjinniStateSchema, type DjinniState } from './common/types';
+  import * as v from 'valibot';
   import { RefreshCw, Zap, Play, Pause, Trash2, ExternalLink } from 'lucide-svelte';
 
   let state = $state({
     indeed_auto_continue: false,
     djinni: {
-      queue: [] as any[],
+      queue: [] as DjinniState['queue'],
       isRunning: false,
       status: 'Idle',
       salary: 3000
@@ -22,9 +24,9 @@
   });
 
   async function refreshData() {
-    state.indeed_auto_continue = await storageGet('indeed_auto_continue', false);
-    state.djinni = await storageGet('djinni_state', state.djinni);
-    state.answers = await storageGet('smart_answers', {});
+    state.indeed_auto_continue = await storageGetParse('indeed_auto_continue', v.optional(v.boolean())) ?? false;
+    state.djinni = await storageGetParse('djinni_state', v.optional(DjinniStateSchema)) ?? state.djinni;
+    state.answers = await storageGetParse('smart_answers', v.optional(FormAnswersSchema)) ?? {};
   }
 
   async function toggleIndeed() {

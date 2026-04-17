@@ -1,25 +1,38 @@
-import { storageGet, storageSet } from '../common/storage';
+import { storageGetSafeParse, storageSet } from '../common/storage';
 import { loadAnswers } from '../common/answers';
 import { fillField } from '../common/filler';
+import { type DjinniState, DjinniStateSchema } from '../common/types';
+import { assertNever } from '../utils/asserts';
+import { 
+  toConstructor_orThrow
+} from '../utils/dom';
+import { 
+  type NonEmptyStringTrimmed,
+  nonEmptyString_afterTrim 
+} from '../utils/non-empty-string-trimmed';
 
 (async function () {
   const answers = await loadAnswers();
 
   const STATE_KEY = 'djinni_state';
 
-  interface DjinniState {
-    queue: Array<{ id: string; url: string; title: string }>;
-    salary: number;
-    isRunning: boolean;
-    status: string;
-  }
-
-  const getState = async (): Promise<DjinniState> => await storageGet(STATE_KEY, {
-    queue: [],
-    salary: 3000,
-    isRunning: false,
-    status: 'Idle'
-  });
+  const getState = async (): Promise<DjinniState> => {
+    const result = await storageGetSafeParse(STATE_KEY, DjinniStateSchema);
+    switch (result.t) {
+      case 'success':
+        return result.v;
+      case 'empty':
+      case 'parse_error':
+        return {
+          queue: [],
+          salary: 3000,
+          isRunning: false,
+          status: nonEmptyString_afterTrim('Idle')
+        };
+      default:
+        return assertNever(result);
+    }
+  };
 
   const updateState = async (updates: Partial<DjinniState>) => {
     const current = await getState();
@@ -33,7 +46,7 @@ import { fillField } from '../common/filler';
       const start = Date.now();
       while (Date.now() - start < timeout) {
         const el = document.querySelector(selector);
-        if (el && (el as HTMLElement).offsetParent !== null) return el;
+        if (el && toConstructor_orThrow(HTMLElement, el).offsetParent !== null) return el;
         await new Promise(r => setTimeout(r, 200));
       }
       return null;
@@ -44,47 +57,49 @@ import { fillField } from '../common/filler';
 
       const bodyText = document.body.innerText;
       if (bodyText.includes("already applied") || bodyText.includes("conversation with this recruiter")) {
-        return DjinniAutomation.finishJob('Already applied');
+        return DjinniAutomation.finishJob(nonEmptyString_afterTrim('Already applied'));
       }
 
-      const applyBtn = await DjinniAutomation.waitForElement('.js-inbox-toggle-reply-form') as HTMLElement;
+      const applyBtn = await DjinniAutomation.waitForElement('.js-inbox-toggle-reply-form');
       if (!applyBtn) return;
+      toConstructor_orThrow(HTMLElement, applyBtn).click();
 
-      applyBtn.click();
-
-      const textarea = await DjinniAutomation.waitForElement('#message') as HTMLTextAreaElement;
+      const textarea = await DjinniAutomation.waitForElement('#message');
       if (!textarea) return;
+      const textAreaEl = toConstructor_orThrow(HTMLTextAreaElement, textarea);
 
       // Handle template if empty
-      if (!textarea.value.trim()) {
-        const template = document.querySelector('.js-template-put') as HTMLElement;
-        if (template) template.click();
+      if (!textAreaEl.value.trim()) {
+        const template = document.querySelector('.js-template-put');
+        if (template) toConstructor_orThrow(HTMLElement, template).click();
       }
 
       // Handle salary
-      const salaryBtn = document.querySelector('.js-salary-toggle-btn') as HTMLElement;
-      if (salaryBtn) salaryBtn.click();
+      const salaryBtn = document.querySelector('.js-salary-toggle-btn');
+      if (salaryBtn) toConstructor_orThrow(HTMLElement, salaryBtn).click();
 
-      const salaryInput = document.querySelector('.js-salary-input') as HTMLInputElement;
+      const salaryInput = document.querySelector('.js-salary-input');
       if (salaryInput) {
-        salaryInput.value = salary.toString();
-        salaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+        const inputEl = toConstructor_orThrow(HTMLInputElement, salaryInput);
+        inputEl.value = salary.toString();
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
       }
 
       // Auto-fill other fields using common engine
       const formGroups = document.querySelectorAll('.form-group');
       for (const group of Array.from(formGroups)) {
-        const labelText = (group as HTMLElement).innerText || "";
-        await fillField(group as HTMLElement, labelText, answers);
+        const groupEl = toConstructor_orThrow(HTMLElement, group);
+        const labelText = groupEl.innerText || "";
+        await fillField(groupEl, labelText, answers);
       }
 
       await new Promise(r => setTimeout(r, 1000));
 
-      const submitBtn = document.getElementById('job_apply') as HTMLButtonElement;
-      if (submitBtn) submitBtn.click();
+      const submitBtn = document.getElementById('job_apply');
+      if (submitBtn) toConstructor_orThrow(HTMLElement, submitBtn).click();
     },
 
-    finishJob: async (reason: string) => {
+    finishJob: async (reason: NonEmptyStringTrimmed) => {
       const state = await getState();
       state.queue.shift();
       state.status = reason;
@@ -93,7 +108,7 @@ import { fillField } from '../common/filler';
       if (state.queue.length > 0 && state.queue[0]) {
         window.location.href = state.queue[0].url;
       } else {
-        await updateState({ isRunning: false, status: 'Completed' });
+        await updateState({ isRunning: false, status: nonEmptyString_afterTrim('Completed') });
       }
     },
 
@@ -102,11 +117,13 @@ import { fillField } from '../common/filler';
       const state = await getState();
 
       items.forEach(item => {
-        item.classList.add('helper-ready');
-        const linkEl = item.querySelector('.job_item__header-link') as HTMLAnchorElement;
+        const itemEl = toConstructor_orThrow(HTMLElement, item);
+        itemEl.classList.add('helper-ready');
+        const linkEl = item.querySelector('.job_item__header-link');
         if (!linkEl) return;
+        const anchor = toConstructor_orThrow(HTMLAnchorElement, linkEl);
 
-        const jobId = linkEl.href.match(/\/jobs\/(\d+)/)?.[1];
+        const jobId = anchor.href.match(/\/jobs\/(\d+)/)?.[1];
         if (!jobId) return;
 
         const cb = document.createElement('input');
@@ -116,8 +133,12 @@ import { fillField } from '../common/filler';
 
         cb.onchange = async (e) => {
           const s = await getState();
-          if ((e.target as HTMLInputElement).checked) {
-            s.queue.push({ id: jobId, url: linkEl.href, title: item.querySelector('h2')?.innerText || 'Job' });
+          if (toConstructor_orThrow(HTMLInputElement, e.target).checked) {
+            s.queue.push({ 
+              id: nonEmptyString_afterTrim(jobId), 
+              url: nonEmptyString_afterTrim(anchor.href), 
+              title: nonEmptyString_afterTrim(item.querySelector('h2')?.innerText || 'Job') 
+            });
           } else {
             s.queue = s.queue.filter((q) => q.id !== jobId);
           }
@@ -125,7 +146,7 @@ import { fillField } from '../common/filler';
         };
 
         const target = item.querySelector('.col-auto') || item;
-        target.prepend(cb);
+        toConstructor_orThrow(HTMLElement, target).prepend(cb);
       });
     }
   };

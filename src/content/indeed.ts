@@ -1,18 +1,21 @@
-import { storageGet } from '../common/storage';
+import { storageGetParse } from '../common/storage';
+import * as v from 'valibot';
 import { loadAnswers } from '../common/answers';
 import { fillField } from '../common/filler';
+import { toConstructor_orThrow, toConstructor_orThrow_curried, unlessUndefined_use } from '../utils/dom';
 
 (async function() {
   const answers = await loadAnswers();
 
   const Automation = {
-    getAutoContinue: async () => await storageGet('indeed_auto_continue', false),
+    getAutoContinue: async () => await storageGetParse('indeed_auto_continue', v.optional(v.boolean())) ?? false,
     
     getContinueButton: () => {
-      return document.querySelector('button[data-testid*="continue"]') ||
+      const el = document.querySelector('button[data-testid*="continue"]') ||
              document.querySelector('button.mosaic-provider-module-apply-questions-6ja1uy') ||
              document.querySelector('button.mosaic-provider-module-apply-contact-info-evwlos') ||
-             document.querySelector('.mosaic-provider-module-apply-resume-selection button') as HTMLButtonElement;
+             document.querySelector('.mosaic-provider-module-apply-resume-selection button');
+      return unlessUndefined_use(el, toConstructor_orThrow_curried(HTMLButtonElement));
     },
 
     run: async () => {
@@ -21,13 +24,14 @@ import { fillField } from '../common/filler';
       if (isQuestionsPage) {
         const questions = document.querySelectorAll('.ia-Questions-item');
         for (const q of Array.from(questions)) {
-          const label = q.querySelector('label')?.innerText || "";
-          await fillField(q as HTMLElement, label, answers);
+          const qEl = toConstructor_orThrow(HTMLElement, q);
+          const label = qEl.querySelector('label')?.innerText || "";
+          await fillField(qEl, label, answers);
         }
       }
 
       if (await Automation.getAutoContinue()) {
-        const btn = Automation.getContinueButton() as HTMLButtonElement;
+        const btn = Automation.getContinueButton();
         if (!btn || btn.disabled) return;
 
         if (isQuestionsPage) {

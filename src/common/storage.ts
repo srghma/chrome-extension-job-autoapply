@@ -1,10 +1,6 @@
 import * as v from 'valibot';
 import { type Option, Option_none, Option_some, Option_isNone } from '../utils/types';
 
-/**
- * Storage helpers split into get and set as requested.
- */
-
 export type StorageGetSafeParseResult<T> =
   | { t: 'empty' }
   | { t: 'parse_error', issue: v.BaseIssue<unknown>[] }
@@ -34,7 +30,7 @@ export async function storageGetSafeParse<T>(key: string, schema: v.BaseSchema<u
   }
   const result = v.safeParse(schema, opt.v);
   if (result.success) {
-    return { t: 'success', v: result.output as T };
+    return { t: 'success', v: result.output };
   }
   return { t: 'parse_error', issue: result.issues };
 }

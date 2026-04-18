@@ -14,7 +14,7 @@ FILES=(
 # "confirmStable"
 # "db-utils"
 # "deepEqual"
-# "delay"
+"delay"
 # "dictionary"
 # "dict-parser"
 "dom"

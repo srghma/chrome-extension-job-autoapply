@@ -1,7 +1,7 @@
-import type { FormAnswers, NormalizedLabel, RawLabel, AnswerValue } from './types';
+import type { FormAnswers } from './types';
 
-export function normalizeLabel(s: string): NormalizedLabel {
-  return (s ? s.replace(/\s+/g, ' ').replace(/\*/g, '').trim().toLowerCase() : "") as NormalizedLabel;
+export function normalizeLabel(s: NonEmptyStringTrimmed): NonEmptyStringTrimmed {
+  return s.toLowerCase().replace(/\s+/g, ' ').replace(/\*/g, '') as NormalizedLabel;
 }
 
 export function findAnswer(answers: FormAnswers, label: RawLabel | string): AnswerValue | null {
@@ -29,7 +29,7 @@ export async function fillField(container: HTMLElement, label: string, answers: 
   const answer = findAnswer(answers, label as RawLabel);
   if (!answer) return false;
 
-  const input = container.querySelector('input, textarea, select') as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+  const input = container.querySelector('input, textarea, select');
   if (!input) return false;
 
   const type = getFieldType(container);
@@ -39,9 +39,10 @@ export async function fillField(container: HTMLElement, label: string, answers: 
   } else if (type === 'select') {
     fillSelect(container, answer);
   } else {
-    if (input instanceof HTMLSelectElement) return false;
+    if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return false;
     fillText(input, answer);
   }
+
   return true;
 }
 

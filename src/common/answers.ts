@@ -9,21 +9,21 @@ const CACHE_KEY = 'smart_answers';
 export async function loadAnswers(): Promise<FormAnswers> {
   let answers: FormAnswers = {};
 
-  try {
-    // Try to get from storage first
-    const result = await storageGetSafeParse(CACHE_KEY, FormAnswersSchema);
-    switch (result.t) {
-      case 'success':
-        answers = result.v;
-        break;
-      case 'empty':
-      case 'parse_error':
-        // Fallback to fetch
-        break;
-      default:
-        assertNever(result);
-    }
+  // Try to get from storage first
+  const result = await storageGetSafeParse(CACHE_KEY, FormAnswersSchema);
+  switch (result.t) {
+    case 'success':
+      answers = result.v;
+      break;
+    case 'empty':
+    case 'parse_error':
+      // Fallback to fetch
+      break;
+    default:
+      assertNever(result);
+  }
 
+  try {
     // Fetch fresh from gist
     const response = await fetch(GIST_URL);
     if (response.ok) {

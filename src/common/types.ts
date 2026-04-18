@@ -1,12 +1,13 @@
 import * as v from 'valibot';
 import { NonEmptyStringTrimmedSchema } from '../utils/non-empty-string-trimmed-valibot';
+import type { NonEmptyStringTrimmed } from '@/utils/non-empty-string-trimmed';
 
 /**
  * Branded Types for better type safety
  */
-export type RawLabel = string & { readonly __brand: 'RawLabel' };
-export type NormalizedLabel = string & { readonly __brand: 'NormalizedLabel' };
-export type AnswerValue = string & { readonly __brand: 'AnswerValue' };
+export type FormAnswers_RawLabelWithSeparors = NonEmptyStringTrimmed & { readonly __brand: 'FormAnswers_RawLabel' }; // e.g. 'City|State'
+export type FormAnswers_Label = NonEmptyStringTrimmed & { readonly __brand: 'NormalizedLabel' }; // e.g. 'City' or 'State'
+export type FormAnswers_AnswerValue = NonEmptyStringTrimmed & { readonly __brand: 'AnswerValue' };
 
 /**
  * Valibot Schema for Form Answers
@@ -18,13 +19,17 @@ export type FormAnswers = v.InferOutput<typeof FormAnswersSchema>;
  * Interface for the Djinni State
  */
 export const DjinniStateSchema = v.object({
-  queue: v.array(v.object({
+  queue: v.array(v.strictObject({
     id: NonEmptyStringTrimmedSchema,
     url: NonEmptyStringTrimmedSchema,
     title: NonEmptyStringTrimmedSchema,
-    active: v.optional(v.boolean())
+    active: v.boolean()
   })),
-  salary: v.number(),
+  salary: v.pipe(
+    v.number(),
+    v.safeInteger('The number must be an integer.'),
+    v.minValue(0, 'The number must be positive.')
+  ),
   isRunning: v.boolean(),
   status: NonEmptyStringTrimmedSchema
 });

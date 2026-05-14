@@ -2,9 +2,9 @@ import { storageGetParse } from '@/common/storage';
 import * as v from 'valibot';
 import { loadAnswers } from '@/common/answers';
 import { fillField } from '@/common/filler';
-import { toConstructor_orThrow_curried, unlessUndefined_use, querySelectorAllOrThrow } from '@/utils/dom';
+import { toConstructor_orThrow_curried, unlessUndefined_use, querySelectorAllOrThrow } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/dom';
 import type { FormAnswers } from '@/common/types';
-import { delay } from '@/utils/delay';
+import { delay } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/delay';
 
 async function Automation_getAutoContinue() { return storageGetParse('indeed_auto_continue', v.optional(v.boolean())) ?? false }
 
@@ -33,9 +33,14 @@ async function Automation_run(answers: FormAnswers) {
 
     if (isQuestionsPage) {
       const hasErrors = !!document.querySelector('[aria-invalid="true"]') || document.body.innerHTML.includes('Choose an option to continue');
-      if (!hasErrors) setTimeout(() => btn.click(), 1000);
+      if (!hasErrors) {
+        await delay(1000);
+        btn.click()
+
+      }
     } else {
-      setTimeout(() => btn.click(), 1000);
+      await delay(1000);
+      btn.click()
     }
   }
 }
@@ -46,7 +51,7 @@ const answers = await loadAnswers();
 (async function () {
   while (true) {
     await Automation_run(answers);
-    delay(2000)
+    await delay(2000)
   }
 })();
 

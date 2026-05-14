@@ -2,7 +2,7 @@ import { storageGetSafeParse, storageSet } from '@/common/storage';
 import { loadAnswers } from '@/common/answers';
 import { fillField } from '@/common/filler';
 import { type DjinniState, DjinniStateSchema, type FormAnswers } from '@/common/types';
-import { assertNever } from '@/utils/asserts';
+import { assertNever } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/asserts';
 import {
   toConstructor_orThrow,
   toConstructor_orThrow_curried,
@@ -10,11 +10,13 @@ import {
   querySelectorOrThrow,
   querySelectorAllOrThrow,
   unlessUndefined_use,
-} from '@/utils/dom';
+} from '@gemini-ocr-automate-images-upload-chrome-extension/utils/dom';
 import {
   type NonEmptyStringTrimmed,
   nonEmptyString_afterTrim
-} from '@/utils/non-empty-string-trimmed';
+} from '@gemini-ocr-automate-images-upload-chrome-extension/utils/non-empty-string-trimmed';
+import { delay } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/delay';
+import { number_toValidNonNegativeInt_unsafe } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/toNumber/validNonNegativeInt';
 
 async function DjinniAutomation_runMacro(salary: number, answers: FormAnswers) {
   console.log('[SmartApply] Djinni Macro initiated');
@@ -59,7 +61,7 @@ async function DjinniAutomation_runMacro(salary: number, answers: FormAnswers) {
     await fillField(group, labelText, answers);
   }
 
-  await new Promise(r => setTimeout(r, 1000));
+  await delay(1000);
 
   const submitBtn = querySelectorOrThrow('#job_apply', HTMLButtonElement);
   submitBtn.click();
@@ -82,7 +84,7 @@ async function DjinniAutomation_injectCheckboxes() {
   const items = querySelectorAllOrThrow('.job-item:not(.helper-ready)', HTMLElement);
   const state = await getState();
 
-  items.forEach(item => {
+  items.forEach((item: HTMLElement) => {
     item.classList.add('helper-ready');
     const linkEl = item.querySelector('.job_item__header-link');
     if (!linkEl) return;
@@ -104,7 +106,8 @@ async function DjinniAutomation_injectCheckboxes() {
         s.queue.push({
           id: nonEmptyString_afterTrim(jobId),
           url: nonEmptyString_afterTrim(anchor.href),
-          title: nonEmptyString_afterTrim(item.querySelector('h2')?.innerText || 'Job')
+          title: nonEmptyString_afterTrim(item.querySelector('h2')?.innerText || 'Job'),
+          active: false
         });
       } else {
         s.queue = s.queue.filter((q) => q.id !== jobId);
@@ -128,7 +131,7 @@ const getState = async (): Promise<DjinniState> => {
     case 'parse_error':
       return {
         queue: [],
-        salary: 3000,
+        salary: number_toValidNonNegativeInt_unsafe(2000),
         isRunning: false,
         status: nonEmptyString_afterTrim('Idle')
       };
@@ -144,22 +147,18 @@ const updateState = async (updates: Partial<DjinniState>) => {
   return next;
 };
 
-(async function () {
-  const answers = await loadAnswers();
+const answers = await loadAnswers();
 
-  // Main loop
-  setInterval(() => {
-    DjinniAutomation_injectCheckboxes();
-  }, 2000);
+// Main loop
+await DjinniAutomation_injectCheckboxes();
 
-  const state = await getState();
-  if (state.isRunning && state.queue.length > 0 && state.queue[0]) {
-    if (window.location.href.includes(state.queue[0].id)) {
-      DjinniAutomation_runMacro(state.salary, answers);
-    } else {
-      window.location.href = state.queue[0].url;
-    }
+const state = await getState();
+if (state.isRunning && state.queue.length > 0 && state.queue[0]) {
+  if (window.location.href.includes(state.queue[0].id)) {
+    DjinniAutomation_runMacro(state.salary, answers);
+  } else {
+    window.location.href = state.queue[0].url;
   }
+}
 
-  console.log('[SmartApply] Djinni automation active');
-})();
+console.log('[SmartApply] Djinni automation active');

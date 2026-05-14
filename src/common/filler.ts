@@ -1,10 +1,11 @@
+import { nonEmptyString_afterTrim, type NonEmptyStringTrimmed } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/non-empty-string-trimmed';
 import type { FormAnswers } from './types';
 
 export function normalizeLabel(s: NonEmptyStringTrimmed): NonEmptyStringTrimmed {
-  return s.toLowerCase().replace(/\s+/g, ' ').replace(/\*/g, '') as NormalizedLabel;
+  return nonEmptyString_afterTrim(s.toLowerCase().replace(/\s+/g, ' ').replace(/\*/g, ''));
 }
 
-export function findAnswer(answers: FormAnswers, label: RawLabel | string): AnswerValue | null {
+export function findAnswer(answers: FormAnswers, label: NonEmptyStringTrimmed): NonEmptyStringTrimmed | undefined {
   const normLabel = normalizeLabel(label);
 
   for (const [key, value] of Object.entries(answers)) {
@@ -12,10 +13,10 @@ export function findAnswer(answers: FormAnswers, label: RawLabel | string): Answ
     const options = key.split('|').map(o => normalizeLabel(o));
 
     if (options.some(opt => normLabel.includes(opt) || opt.includes(normLabel))) {
-      return value as unknown as AnswerValue;
+      return value;
     }
   }
-  return null;
+  return undefined;
 }
 
 export function getFieldType(container: HTMLElement): 'radio' | 'select' | 'textarea' | 'text' {

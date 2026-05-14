@@ -17,7 +17,10 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@gemini-ocr-automate-images-upload-chrome-extension/*": [
+        "./node_modules/gemini-ocr-automate-images-upload-chrome-extension/src/*"
+      ]
     },
     /* Linting */
     "strict": true,

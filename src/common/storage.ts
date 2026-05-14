@@ -1,9 +1,9 @@
 import * as v from 'valibot';
-import { type Option, Option_none, Option_some, Option_isNone } from '../utils/types';
+import { type Option, Option_none, Option_some, Option_isNone } from '@gemini-ocr-automate-images-upload-chrome-extension/utils/types';
 
 export type StorageGetSafeParseResult<T> =
   | { t: 'empty' }
-  | { t: 'parse_error', issue: v.BaseIssue<unknown>[] }
+  | { t: 'parse_error', issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]] }
   | { t: 'success', v: T };
 
 export async function storageGet(key: string): Promise<Option<unknown>> {
@@ -32,7 +32,7 @@ export async function storageGetSafeParse<T>(key: string, schema: v.BaseSchema<u
   if (result.success) {
     return { t: 'success', v: result.output };
   }
-  return { t: 'parse_error', issue: result.issues };
+  return { t: 'parse_error', issues: result.issues };
 }
 
 export async function storageSet(key: string, value: unknown): Promise<void> {
